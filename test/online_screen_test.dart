@@ -167,6 +167,38 @@ void main() {
     expect(find.byType(OnlineGameScreen), findsOneWidget);
   });
 
+  testWidgets('принятое исходящее приглашение показывает кнопку открытия игры', (
+    tester,
+  ) async {
+    final store = ProfileStore();
+    await store.saveNickname('Игрок_5');
+    final backend = FakeOnlineBackend();
+    await _pumpOnline(tester, store: store, backend: backend);
+
+    backend.emitAcceptedInvitations([
+      const GameInvite(
+        id: 'outgoing-1',
+        fromUid: 'me',
+        toUid: 'opponent',
+        fromNickname: 'Игрок_5',
+        status: 'accepted',
+        gameId: 'accepted-game',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Игра готова'), findsOneWidget);
+    expect(find.text('Соперник принял приглашение'), findsOneWidget);
+
+    await _tap(tester, find.text('Открыть игру'));
+    backend.emitGame(_game('accepted-game'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(OnlineGameScreen), findsOneWidget);
+    expect(backend.watchedGameIds, ['accepted-game']);
+  });
+
   testWidgets('входящее приглашение можно отклонить без открытия партии', (
     tester,
   ) async {

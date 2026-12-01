@@ -17,9 +17,15 @@ final navigatorKey = GlobalKey<NavigatorState>();
 final acceptedGamesCoordinator = AcceptedGamesCoordinator(
   backend: firebaseOnlineBackend,
   openGame: (gameId) {
-    navigatorKey.currentState?.push(
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) {
+      debugPrint('Navigator is not ready for accepted game $gameId');
+      return false;
+    }
+    navigator.push(
       MaterialPageRoute<void>(builder: (_) => OnlineGameScreen(gameId: gameId)),
     );
+    return true;
   },
 );
 

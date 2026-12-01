@@ -41,7 +41,9 @@ class _OnlineScreenState extends State<OnlineScreen> {
 
   StreamSubscription<String?>? _randomMatchSubscription;
   StreamSubscription<List<GameInvite>>? _invitationsSubscription;
+  StreamSubscription<List<GameInvite>>? _acceptedSubscription;
   List<GameInvite> _invitations = const [];
+  List<GameInvite> _acceptedInvitations = const [];
   final _busyInvitations = <String>{};
 
   String? _savedNickname;
@@ -78,6 +80,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
     _cloud.removeListener(_cloudChanged);
     unawaited(_randomMatchSubscription?.cancel());
     unawaited(_invitationsSubscription?.cancel());
+    unawaited(_acceptedSubscription?.cancel());
     if (_searching) {
       unawaited(_backend.cancelRandomSearch().catchError((_) {}));
     }
@@ -132,6 +135,16 @@ class _OnlineScreenState extends State<OnlineScreen> {
         _onOnlineStreamError(error);
       }
     }
+    if (_acceptedSubscription == null) {
+      try {
+        _acceptedSubscription = _backend.watchAcceptedInvitations().listen(
+          _onAcceptedInvitations,
+          onError: _onOnlineStreamError,
+        );
+      } catch (error) {
+        _onOnlineStreamError(error);
+      }
+    }
   }
 
   void _onOnlineStreamError(Object error) {
@@ -165,6 +178,11 @@ class _OnlineScreenState extends State<OnlineScreen> {
   void _onInvitations(List<GameInvite> invitations) {
     if (!mounted) return;
     setState(() => _invitations = invitations);
+  }
+
+  void _onAcceptedInvitations(List<GameInvite> invitations) {
+    if (!mounted) return;
+    setState(() => _acceptedInvitations = invitations);
   }
 
   Future<void> _startRandomSearch() async {
@@ -389,6 +407,9 @@ class _OnlineScreenState extends State<OnlineScreen> {
     final pendingInvitations = _invitations
         .where((invitation) => invitation.status == 'pending')
         .toList();
+    final acceptedGames = _acceptedInvitations
+        .where((invitation) => invitation.gameId != null)
+        .toList();
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -441,6 +462,13 @@ class _OnlineScreenState extends State<OnlineScreen> {
                                 busyIds: _busyInvitations,
                                 onAccept: _acceptInvitation,
                                 onDecline: _declineInvitation,
+                              ),
+                            ],
+                            if (acceptedGames.isNotEmpty) ...[
+                              const SizedBox(height: 20),
+                              _AcceptedGamesSection(
+                                invitations: acceptedGames,
+                                onOpen: _openGame,
                               ),
                             ],
                             const SizedBox(height: 24),
@@ -674,6 +702,65 @@ class _InvitationsSection extends StatelessWidget {
             busy: busyIds.contains(invitation.id),
             onAccept: () => onAccept(invitation),
             onDecline: () => onDecline(invitation),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+class _AcceptedGamesSection extends StatelessWidget {
+  const _AcceptedGamesSection({
+    required this.invitations,
+    required this.onOpen,
+  });
+
+  final List<GameInvite> invitations;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionTitle('Игра готова'),
+        const SizedBox(height: 10),
+        for (final invitation in invitations) ...[
+          OnlinePanel(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.check_circle_rounded, color: Color(0xFF3E6B3C)),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Соперник принял приглашение',
+                        style: TextStyle(
+                          color: Color(0xFF493024),
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: invitation.gameId == null
+                        ? null
+                        : () => onOpen(invitation.gameId!),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                    label: const Text('Открыть игру'),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
         ],
