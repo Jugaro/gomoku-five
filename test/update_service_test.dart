@@ -23,6 +23,7 @@ void main() {
         {
           'name': 'gomoku5.apk',
           'browser_download_url': 'https://example.com/gomoku5.apk',
+          'size': 57482378,
         },
       ],
     });
@@ -30,7 +31,23 @@ void main() {
     expect(update, isNotNull);
     expect(update!.version, '0.4.6');
     expect(update.apkUrl, 'https://example.com/gomoku5.apk');
+    expect(update.size, 57482378);
     expect(update.releaseUrl, contains('/releases/tag/v0.4.6'));
+  });
+
+  test('размер скачанного APK обязан совпадать с GitHub asset', () {
+    expect(
+      () => UpdateService.ensureCompleteDownload(100, 100),
+      returnsNormally,
+    );
+    expect(
+      () => UpdateService.ensureCompleteDownload(99, 100),
+      throwsStateError,
+    );
+    expect(
+      () => UpdateService.ensureCompleteDownload(99, null),
+      returnsNormally,
+    );
   });
 
   test('релиз без APK не считается обновлением', () {

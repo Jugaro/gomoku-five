@@ -14,12 +14,14 @@ class AppUpdate {
     required this.apkUrl,
     required this.releaseUrl,
     required this.name,
+    this.size,
   });
 
   final String version;
   final String apkUrl;
   final String releaseUrl;
   final String name;
+  final int? size;
 }
 
 class UpdateService {
@@ -70,7 +72,22 @@ class UpdateService {
       if (total > 0) onProgress?.call(received / total);
     });
     await sink.close();
+    final actualSize = await file.length();
+    try {
+      ensureCompleteDownload(actualSize, update.size ?? (total > 0 ? total : null));
+    } catch (_) {
+      await file.delete();
+      rethrow;
+    }
     return file.path;
+  }
+
+  static void ensureCompleteDownload(int actualSize, int? expectedSize) {
+    if (expectedSize != null && actualSize != expectedSize) {
+      throw StateError(
+        'APK скачан не полностью: $actualSize из $expectedSize байт',
+      );
+    }
   }
 
   Future<void> openInstaller(String apkPath) async {
@@ -92,11 +109,13 @@ class UpdateService {
       if (name is String &&
           url is String &&
           name.toLowerCase().endsWith('.apk')) {
+        final size = asset['size'];
         return AppUpdate(
           version: normalizeVersion(tag),
           apkUrl: url,
           releaseUrl: htmlUrl,
           name: tag,
+          size: size is int ? size : null,
         );
       }
     }
