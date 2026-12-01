@@ -276,6 +276,24 @@ void main() {
     expect(find.text('Игра готова'), findsNothing);
   });
 
+  testWidgets('активная партия показывает карточку продолжения', (tester) async {
+    final store = ProfileStore();
+    await store.saveNickname('Игрок_5');
+    final backend = FakeOnlineBackend()..activeGame = _game('active-game');
+    await _pumpOnline(tester, store: store, backend: backend);
+
+    expect(find.text('Продолжить партию'), findsOneWidget);
+    expect(find.text('Незавершённая партия с игроком Соперник.'), findsOneWidget);
+
+    await _tap(tester, find.text('Вернуться в игру'));
+    backend.emitGame(_game('active-game'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(OnlineGameScreen), findsOneWidget);
+    expect(backend.watchedGameIds, ['active-game']);
+  });
+
   testWidgets('входящее приглашение можно отклонить без открытия партии', (
     tester,
   ) async {

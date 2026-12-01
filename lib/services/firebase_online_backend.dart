@@ -306,6 +306,47 @@ class FirebaseOnlineBackend implements OnlineBackend {
   }
 
   @override
+  Future<OnlineGame?> findActiveGame() async {
+    final uid = _user.uid;
+    final snapshot = await _games.where('players', arrayContains: uid).get();
+    final games = snapshot.docs
+        .map((document) => parseOnlineGame(document.id, document.data()))
+        .where((game) => game.active)
+        .toList();
+    if (games.isEmpty) return null;
+    games.sort((a, b) {
+      final aTime = a.updatedAt;
+      final bTime = b.updatedAt;
+      if (aTime == null && bTime == null) return 0;
+      if (aTime == null) return 1;
+      if (bTime == null) return -1;
+      return bTime.compareTo(aTime);
+    });
+    return games.first;
+  }
+
+  @override
+  Future<void> setPresence(String gameId, bool online) {
+    final uid = _user.uid;
+    final game = _games.doc(gameId);
+    return _firestore.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(game);
+      final data = snapshot.data();
+      if (data == null) throw StateError('Игра не найдена');
+      final gameData = parseOnlineGame(snapshot.id, data);
+      if (!gameData.players.contains(uid) || !gameData.active) return;
+      final isBlack = gameData.players.first == uid;
+      transaction.update(game, {
+        if (isBlack) 'blackOnline': online,
+        if (isBlack) 'blackLastSeen': FieldValue.serverTimestamp(),
+        if (!isBlack) 'whiteOnline': online,
+        if (!isBlack) 'whiteLastSeen': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  @override
   Future<void> makeMove(String gameId, Pos move) {
     final uid = _user.uid;
     final game = _games.doc(gameId);
@@ -555,6 +596,11 @@ _ParsedOnlineGame _parseOnlineGame(
       currentPlayer: currentPlayer,
       moves: moves.map((move) => move.position).toList(growable: false),
       active: active,
+      blackOnline: data['blackOnline'] == true,
+      whiteOnline: data['whiteOnline'] == true,
+      blackLastSeen: _dateFromValue(data['blackLastSeen']),
+      whiteLastSeen: _dateFromValue(data['whiteLastSeen']),
+      updatedAt: _dateFromValue(data['updatedAt']),
     ),
     moves: moves,
     state: state,
@@ -576,6 +622,12 @@ List<_OnlineMove> _parseMoves(Object? rawMoves) {
     moves.add(_OnlineMove((x, y), _playerFromName(rawMove['player'])));
   }
   return moves;
+}
+
+DateTime? _dateFromValue(Object? value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  return null;
 }
 
 Player _playerFromName(Object? name) {

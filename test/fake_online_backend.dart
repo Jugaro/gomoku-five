@@ -21,7 +21,9 @@ class FakeOnlineBackend implements OnlineBackend {
   final declinedInvitations = <String>[];
   final watchedGameIds = <String>[];
   final moves = <(String, Pos)>[];
+  final presenceCalls = <(String, bool)>[];
   final acceptGameIds = <String, String>{};
+  OnlineGame? activeGame;
 
   Object? startRandomSearchError;
   Object? cancelRandomSearchError;
@@ -87,6 +89,14 @@ class FakeOnlineBackend implements OnlineBackend {
   Stream<OnlineGame> watchGame(String gameId) {
     watchedGameIds.add(gameId);
     return _gameController(gameId).stream;
+  }
+
+  @override
+  Future<OnlineGame?> findActiveGame() async => activeGame;
+
+  @override
+  Future<void> setPresence(String gameId, bool online) async {
+    presenceCalls.add((gameId, online));
   }
 
   @override

@@ -119,6 +119,34 @@ service cloud.firestore {
         && data.winner == (won ? mover : null);
     }
 
+    function validPresenceUpdate() {
+      let oldData = resource.data;
+      let data = request.resource.data;
+      let changed = data.diff(oldData).affectedKeys();
+      let isBlack = request.auth.uid == oldData.players[0];
+      return oldData.active == true
+        && oldData.players.hasAll([request.auth.uid])
+        && changed.hasOnly([
+          'blackOnline', 'blackLastSeen', 'whiteOnline', 'whiteLastSeen',
+          'updatedAt'
+        ])
+        && (
+          (
+            isBlack
+            && changed.hasOnly(['blackOnline', 'blackLastSeen', 'updatedAt'])
+            && data.blackOnline is bool
+            && data.blackLastSeen is timestamp
+          )
+          ||
+          (
+            !isBlack
+            && changed.hasOnly(['whiteOnline', 'whiteLastSeen', 'updatedAt'])
+            && data.whiteOnline is bool
+            && data.whiteLastSeen is timestamp
+          )
+        );
+    }
+
     function validMatchedQueueUpdate(uid) {
       let oldData = resource.data;
       let data = request.resource.data;
@@ -236,7 +264,7 @@ service cloud.firestore {
       allow read: if signedIn()
         && resource.data.players.hasAll([request.auth.uid]);
       allow create: if signedIn() && validGameCreate();
-      allow update: if signedIn() && validMove();
+      allow update: if signedIn() && (validMove() || validPresenceUpdate());
     }
 
     match /{document=**} {

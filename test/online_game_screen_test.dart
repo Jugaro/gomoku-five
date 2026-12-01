@@ -42,6 +42,35 @@ void main() {
     expect(_painter(tester).state.stones, hasLength(1));
   });
 
+  testWidgets('присутствие отправляется при входе, heartbeat и выходе', (
+    tester,
+  ) async {
+    final backend = await _pumpOnlineGame(tester);
+
+    expect(backend.presenceCalls, contains(('game-1', true)));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    expect(backend.presenceCalls.last, ('game-1', false));
+  });
+
+  testWidgets('статус соперника виден в шапке партии', (tester) async {
+    final now = DateTime.now();
+    await _pumpOnlineGame(
+      tester,
+      initialGame: _game(
+        blackOnline: true,
+        blackLastSeen: now,
+        whiteOnline: false,
+        whiteLastSeen: now,
+      ),
+    );
+
+    expect(find.text('Чёрные · вы'), findsOneWidget);
+    expect(find.text('Белые · вышел'), findsOneWidget);
+  });
+
   testWidgets('белый игрок ходит только своим цветом по currentUid', (
     tester,
   ) async {
@@ -200,6 +229,10 @@ OnlineGame _game({
   Player currentPlayer = Player.black,
   List<Pos> moves = const [],
   bool active = true,
+  bool blackOnline = false,
+  bool whiteOnline = false,
+  DateTime? blackLastSeen,
+  DateTime? whiteLastSeen,
 }) {
   return OnlineGame(
     id: 'game-1',
@@ -208,6 +241,10 @@ OnlineGame _game({
     currentPlayer: currentPlayer,
     moves: moves,
     active: active,
+    blackOnline: blackOnline,
+    whiteOnline: whiteOnline,
+    blackLastSeen: blackLastSeen,
+    whiteLastSeen: whiteLastSeen,
   );
 }
 

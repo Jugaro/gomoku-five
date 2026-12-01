@@ -24,10 +24,12 @@ class OnlineGameScreen extends StatefulWidget {
   State<OnlineGameScreen> createState() => _OnlineGameScreenState();
 }
 
-class _OnlineGameScreenState extends State<OnlineGameScreen> {
+class _OnlineGameScreenState extends State<OnlineGameScreen>
+    with WidgetsBindingObserver {
   late final OnlineBackend _backend;
   late final String? _currentUid;
   StreamSubscription<OnlineGame>? _subscription;
+  Timer? _presenceTimer;
   OnlineGame? _game;
   GameState _state = GameState();
   Object? _streamError;
@@ -38,7 +40,37 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     super.initState();
     _backend = widget.backend ?? firebaseOnlineBackend;
     _currentUid = widget.currentUid ?? _authenticatedUid();
+    WidgetsBinding.instance.addObserver(this);
     _subscribe();
+    _startPresence();
+  }
+
+  void _startPresence() {
+    _sendPresence(true);
+    _presenceTimer?.cancel();
+    _presenceTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      _sendPresence(true);
+    });
+  }
+
+  void _sendPresence(bool online) {
+    unawaited(
+      _backend.setPresence(widget.gameId, online).catchError((Object error) {
+        debugPrint('Presence update failed: $error');
+      }),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startPresence();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _presenceTimer?.cancel();
+      _sendPresence(false);
+    }
   }
 
   String? _authenticatedUid() {
@@ -147,6 +179,18 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
     return game.nicknameFor(uid);
   }
 
+  String _presenceTextFor(Player color) {
+    final game = _game;
+    final uid = _uidFor(color);
+    if (game == null || uid == null) return '';
+    final lastSeen = color == Player.black
+        ? game.blackLastSeen
+        : game.whiteLastSeen;
+    if (lastSeen == null) return 'нет данных';
+    if (game.isPlayerOnline(uid)) return 'в сети';
+    return game.isPlayerExplicitlyOffline(uid) ? 'вышел' : 'не в сети';
+  }
+
   String get _statusText {
     final game = _game;
     if (game == null) return 'Загружаем партию…';
@@ -178,6 +222,8 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
                 child: _PlayersHeader(
                   blackNickname: _nicknameFor(Player.black),
                   whiteNickname: _nicknameFor(Player.white),
+                  blackPresence: _presenceTextFor(Player.black),
+                  whitePresence: _presenceTextFor(Player.white),
                   currentUid: _currentUid,
                   blackUid: game.players[0],
                   whiteUid: game.players[1],
@@ -226,6 +272,9 @@ class _OnlineGameScreenState extends State<OnlineGameScreen> {
 
   @override
   void dispose() {
+    _presenceTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _sendPresence(false);
     unawaited(_subscription?.cancel());
     super.dispose();
   }
@@ -235,6 +284,8 @@ class _PlayersHeader extends StatelessWidget {
   const _PlayersHeader({
     required this.blackNickname,
     required this.whiteNickname,
+    required this.blackPresence,
+    required this.whitePresence,
     required this.currentUid,
     required this.blackUid,
     required this.whiteUid,
@@ -242,6 +293,8 @@ class _PlayersHeader extends StatelessWidget {
 
   final String blackNickname;
   final String whiteNickname;
+  final String blackPresence;
+  final String whitePresence;
   final String? currentUid;
   final String blackUid;
   final String whiteUid;
@@ -256,6 +309,7 @@ class _PlayersHeader extends StatelessWidget {
             child: _PlayerBadge(
               nickname: blackNickname,
               color: Player.black,
+              presence: blackPresence,
               isOwn: currentUid == blackUid,
             ),
           ),
@@ -264,6 +318,7 @@ class _PlayersHeader extends StatelessWidget {
             child: _PlayerBadge(
               nickname: whiteNickname,
               color: Player.white,
+              presence: whitePresence,
               isOwn: currentUid == whiteUid,
             ),
           ),
@@ -277,11 +332,13 @@ class _PlayerBadge extends StatelessWidget {
   const _PlayerBadge({
     required this.nickname,
     required this.color,
+    required this.presence,
     required this.isOwn,
   });
 
   final String nickname;
   final Player color;
+  final String presence;
   final bool isOwn;
 
   @override
@@ -311,7 +368,10 @@ class _PlayerBadge extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  '${color == Player.black ? 'Чёрные' : 'Белые'}${isOwn ? ' · вы' : ''}',
+                  '${color == Player.black ? 'Чёрные' : 'Белые'}'
+                  '${isOwn ? ' · вы' : presence.isEmpty ? '' : ' · $presence'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Color(0xFF806147),
                     fontSize: 11,

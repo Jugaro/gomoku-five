@@ -8,6 +8,11 @@ class OnlineGame {
     required this.currentPlayer,
     required this.moves,
     required this.active,
+    this.blackOnline = false,
+    this.whiteOnline = false,
+    this.blackLastSeen,
+    this.whiteLastSeen,
+    this.updatedAt,
   });
 
   final String id;
@@ -16,11 +21,31 @@ class OnlineGame {
   final Player currentPlayer;
   final List<Pos> moves;
   final bool active;
+  final bool blackOnline;
+  final bool whiteOnline;
+  final DateTime? blackLastSeen;
+  final DateTime? whiteLastSeen;
+  final DateTime? updatedAt;
 
   Player colorFor(String uid) =>
       players.first == uid ? Player.black : Player.white;
 
   String nicknameFor(String uid) => nicknames[uid] ?? 'Игрок';
+
+  bool isPlayerOnline(
+    String uid, {
+    DateTime? now,
+    Duration timeout = const Duration(seconds: 45),
+  }) {
+    final online = uid == players.first ? blackOnline : whiteOnline;
+    final lastSeen = uid == players.first ? blackLastSeen : whiteLastSeen;
+    if (!online || lastSeen == null) return false;
+    return (now ?? DateTime.now()).difference(lastSeen) <= timeout;
+  }
+
+  bool isPlayerExplicitlyOffline(String uid) {
+    return !(uid == players.first ? blackOnline : whiteOnline);
+  }
 
   GameState toGameState() {
     final state = GameState();
@@ -63,5 +88,7 @@ abstract class OnlineBackend {
   Future<void> declineInvitation(String invitationId);
 
   Stream<OnlineGame> watchGame(String gameId);
+  Future<OnlineGame?> findActiveGame();
+  Future<void> setPresence(String gameId, bool online);
   Future<void> makeMove(String gameId, Pos move);
 }

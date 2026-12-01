@@ -46,6 +46,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
   List<GameInvite> _invitations = const [];
   GameInvite? _latestAcceptedInvitation;
   Set<String> _handledAcceptedGameIds = {};
+  OnlineGame? _activeGame;
   final _busyInvitations = <String>{};
 
   String? _savedNickname;
@@ -119,6 +120,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
   }
 
   void _startOnlineStreams() {
+    unawaited(_refreshActiveGame());
     if (_randomMatchSubscription == null) {
       try {
         _randomMatchSubscription = _backend.watchRandomMatch().listen(
@@ -148,6 +150,17 @@ class _OnlineScreenState extends State<OnlineScreen> {
       } catch (error) {
         _onOnlineStreamError(error);
       }
+    }
+  }
+
+  Future<void> _refreshActiveGame() async {
+    if (!_cloud.isConnected) return;
+    try {
+      final game = await _backend.findActiveGame();
+      if (!mounted) return;
+      setState(() => _activeGame = game);
+    } catch (error) {
+      debugPrint('Active game lookup failed: $error');
     }
   }
 
@@ -356,6 +369,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
       );
     } finally {
       _openingGame = false;
+      unawaited(_refreshActiveGame());
     }
   }
 
@@ -452,6 +466,18 @@ class _OnlineScreenState extends State<OnlineScreen> {
         .where((invitation) => invitation.status == 'pending')
         .toList();
     final acceptedGame = _latestAcceptedInvitation;
+    final activeGame = _activeGame;
+    String? activeOpponent;
+    final uid = _authenticatedUid();
+    if (activeGame != null && activeGame.players.length == 2 && uid != null) {
+      final opponentUid = activeGame.players.firstWhere(
+        (player) => player != uid,
+        orElse: () => '',
+      );
+      if (opponentUid.isNotEmpty) {
+        activeOpponent = activeGame.nicknameFor(opponentUid);
+      }
+    }
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -512,6 +538,21 @@ class _OnlineScreenState extends State<OnlineScreen> {
                                 invitation: acceptedGame,
                                 onOpen: _openAcceptedGame,
                                 onDismiss: _markAcceptedGameHandled,
+                              ),
+                            ],
+                            if (activeGame != null &&
+                                activeGame.id != acceptedGame?.gameId) ...[
+                              const SizedBox(height: 20),
+                              OnlineModeCard(
+                                title: 'Продолжить партию',
+                                description: activeOpponent == null
+                                    ? 'У вас есть незавершённая онлайн-партия.'
+                                    : 'Незавершённая партия с игроком '
+                                          '$activeOpponent.',
+                                icon: Icons.sports_esports_rounded,
+                                actionLabel: 'Вернуться в игру',
+                                actionIcon: Icons.play_arrow_rounded,
+                                onPressed: () => _openGame(activeGame.id),
                               ),
                             ],
                             const SizedBox(height: 24),
