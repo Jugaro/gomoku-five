@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/update_service.dart';
 import 'about_screen.dart';
 import 'game_screen.dart';
 import 'online_screen.dart';
@@ -10,8 +12,27 @@ import 'widgets/brand_logo.dart';
 import 'widgets/home_background.dart';
 import 'widgets/menu_button.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, this.updateService});
+
+  final UpdateService? updateService;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final UpdateService _updateService =
+      widget.updateService ?? UpdateService();
+  AppUpdate? _update;
+  bool _downloading = false;
+  double? _downloadProgress;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+  }
 
   void _openGame(BuildContext context, GameMode mode) {
     Navigator.of(context)
@@ -21,6 +42,48 @@ class HomeScreen extends StatelessWidget {
   void _openOnline(BuildContext context) {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const OnlineScreen()));
+  }
+
+  Future<void> _checkForUpdate() async {
+    try {
+      final update = await _updateService.checkForUpdate();
+      if (!mounted || update == null) return;
+      setState(() => _update = update);
+    } catch (error) {
+      debugPrint('Update check failed: $error');
+    }
+  }
+
+  Future<void> _downloadAndInstall() async {
+    final update = _update;
+    if (update == null || _downloading) return;
+    setState(() {
+      _downloading = true;
+      _downloadProgress = 0;
+    });
+    try {
+      final path = await _updateService.downloadApk(
+        update,
+        onProgress: (progress) {
+          if (mounted) setState(() => _downloadProgress = progress);
+        },
+      );
+      await _updateService.openInstaller(path);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Не удалось скачать обновление. Попробуйте позже.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _downloading = false;
+          _downloadProgress = null;
+        });
+      }
+    }
   }
 
   @override
@@ -125,6 +188,15 @@ class HomeScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 18),
                           const _SecondaryActions(),
+                          if (_update != null) ...[
+                            const SizedBox(height: 14),
+                            _UpdateCard(
+                              update: _update!,
+                              downloading: _downloading,
+                              progress: _downloadProgress,
+                              onInstall: _downloadAndInstall,
+                            ),
+                          ],
                           SizedBox(height: compact ? 4 : 14),
                           const Text(
                             'БЕСКОНЕЧНАЯ ДОСКА  •  ПЯТЬ В РЯД',
@@ -145,6 +217,77 @@ class HomeScreen extends StatelessWidget {
             },
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _UpdateCard extends StatelessWidget {
+  const _UpdateCard({
+    required this.update,
+    required this.downloading,
+    required this.progress,
+    required this.onInstall,
+  });
+
+  final AppUpdate update;
+  final bool downloading;
+  final double? progress;
+  final VoidCallback onInstall;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF9EF).withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFD7BE98)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.system_update_alt_rounded, color: Color(0xFF603B2C)),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Доступно обновление',
+                  style: TextStyle(
+                    color: Color(0xFF493024),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Версия ${update.version} уже на GitHub. Скачать и установить?',
+            style: const TextStyle(
+              color: Color(0xFF806147),
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (downloading) ...[
+            LinearProgressIndicator(value: progress),
+            const SizedBox(height: 8),
+          ],
+          FilledButton.icon(
+            onPressed: downloading ? null : onInstall,
+            icon: const Icon(Icons.download_rounded, size: 20),
+            label: Text(downloading ? 'Скачиваем…' : 'Скачать и установить'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF603B2C),
+              foregroundColor: const Color(0xFFFFF9EF),
+            ),
+          ),
+        ],
       ),
     );
   }
