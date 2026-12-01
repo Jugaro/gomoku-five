@@ -125,5 +125,19 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       expect(preferences.containsKey('profile.nickname'), isFalse);
     });
+
+    test('запоминает обработанные accepted-игры', () async {
+      final store = ProfileStore();
+
+      expect(await store.loadHandledAcceptedGames(), isEmpty);
+      await store.markAcceptedGameHandled('game-1');
+      await store.markAcceptedGameHandled('game-2');
+      await store.markAcceptedGameHandled('game-1');
+
+      expect(await store.loadHandledAcceptedGames(), {'game-1', 'game-2'});
+
+      await store.clearHandledAcceptedGames();
+      expect(await store.loadHandledAcceptedGames(), isEmpty);
+    });
   });
 }

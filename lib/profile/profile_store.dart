@@ -4,6 +4,8 @@ import 'nickname_validator.dart';
 
 class ProfileStore {
   static const String _nicknameKey = 'profile.nickname';
+  static const String _handledAcceptedGamesKey = 'profile.handledAcceptedGames';
+  static const int _maxHandledAcceptedGames = 50;
 
   Future<String?> loadNickname() async {
     final preferences = await SharedPreferences.getInstance();
@@ -24,5 +26,27 @@ class ProfileStore {
   Future<void> clearNickname() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_nicknameKey);
+  }
+
+  Future<Set<String>> loadHandledAcceptedGames() async {
+    final preferences = await SharedPreferences.getInstance();
+    return preferences.getStringList(_handledAcceptedGamesKey)?.toSet() ??
+        <String>{};
+  }
+
+  Future<void> markAcceptedGameHandled(String gameId) async {
+    if (gameId.isEmpty) return;
+    final preferences = await SharedPreferences.getInstance();
+    final handled = await loadHandledAcceptedGames()..add(gameId);
+    final values = handled.toList();
+    if (values.length > _maxHandledAcceptedGames) {
+      values.removeRange(0, values.length - _maxHandledAcceptedGames);
+    }
+    await preferences.setStringList(_handledAcceptedGamesKey, values);
+  }
+
+  Future<void> clearHandledAcceptedGames() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.remove(_handledAcceptedGamesKey);
   }
 }

@@ -36,6 +36,46 @@ void main() {
     await backend.close();
   });
 
+  test('из нескольких accepted открывает самую свежую игру', () async {
+    final backend = FakeOnlineBackend();
+    final opened = <String>[];
+    final coordinator = AcceptedGamesCoordinator(
+      backend: backend,
+      openGame: (gameId) {
+        opened.add(gameId);
+        return true;
+      },
+    );
+    coordinator.start();
+    final now = DateTime.now();
+
+    backend.emitAcceptedInvitations([
+      GameInvite(
+        id: 'old',
+        fromUid: 'me',
+        toUid: 'opponent',
+        fromNickname: 'Игрок_5',
+        status: 'accepted',
+        gameId: 'old-game',
+        createdAt: now.subtract(const Duration(minutes: 1)),
+      ),
+      GameInvite(
+        id: 'new',
+        fromUid: 'me',
+        toUid: 'opponent',
+        fromNickname: 'Игрок_5',
+        status: 'accepted',
+        gameId: 'new-game',
+        createdAt: now,
+      ),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(opened, ['new-game']);
+    await coordinator.dispose();
+    await backend.close();
+  });
+
   test('pending и приглашения без gameId не открывают игру', () async {
     final backend = FakeOnlineBackend();
     final opened = <String>[];

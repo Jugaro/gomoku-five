@@ -197,6 +197,83 @@ void main() {
 
     expect(find.byType(OnlineGameScreen), findsOneWidget);
     expect(backend.watchedGameIds, ['accepted-game']);
+    expect(await store.loadHandledAcceptedGames(), contains('accepted-game'));
+
+    backend.emitAcceptedInvitations([
+      const GameInvite(
+        id: 'outgoing-1',
+        fromUid: 'me',
+        toUid: 'opponent',
+        fromNickname: 'Игрок_5',
+        status: 'accepted',
+        gameId: 'accepted-game',
+      ),
+    ]);
+    await tester.pump();
+    expect(find.text('Игра готова'), findsNothing);
+  });
+
+  testWidgets('показывает только последнюю принятую игру и скрывает её навсегда', (
+    tester,
+  ) async {
+    final store = ProfileStore();
+    await store.saveNickname('Игрок_5');
+    final backend = FakeOnlineBackend();
+    await _pumpOnline(tester, store: store, backend: backend);
+    final now = DateTime.now();
+
+    backend.emitAcceptedInvitations([
+      GameInvite(
+        id: 'old',
+        fromUid: 'me',
+        toUid: 'opponent',
+        fromNickname: 'Игрок_5',
+        status: 'accepted',
+        gameId: 'old-game',
+        createdAt: now.subtract(const Duration(minutes: 2)),
+      ),
+      GameInvite(
+        id: 'new',
+        fromUid: 'me',
+        toUid: 'opponent',
+        fromNickname: 'Игрок_5',
+        status: 'accepted',
+        gameId: 'new-game',
+        createdAt: now,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Соперник принял приглашение'), findsOneWidget);
+    expect(await store.loadHandledAcceptedGames(), contains('old-game'));
+
+    await _tap(tester, find.text('Скрыть'));
+    await tester.pumpAndSettle();
+    expect(find.text('Игра готова'), findsNothing);
+    expect(await store.loadHandledAcceptedGames(), contains('new-game'));
+
+    backend.emitAcceptedInvitations([
+      GameInvite(
+        id: 'old',
+        fromUid: 'me',
+        toUid: 'opponent',
+        fromNickname: 'Игрок_5',
+        status: 'accepted',
+        gameId: 'old-game',
+        createdAt: now.subtract(const Duration(minutes: 2)),
+      ),
+      GameInvite(
+        id: 'new',
+        fromUid: 'me',
+        toUid: 'opponent',
+        fromNickname: 'Игрок_5',
+        status: 'accepted',
+        gameId: 'new-game',
+        createdAt: now,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Игра готова'), findsNothing);
   });
 
   testWidgets('входящее приглашение можно отклонить без открытия партии', (

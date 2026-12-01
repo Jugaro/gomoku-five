@@ -39,6 +39,7 @@ class GameInvite {
     required this.fromNickname,
     required this.status,
     this.gameId,
+    this.createdAt,
   });
 
   final String id;
@@ -47,6 +48,7 @@ class GameInvite {
   final String fromNickname;
   final String status;
   final String? gameId;
+  final DateTime? createdAt;
 }
 
 abstract class OnlineBackend {

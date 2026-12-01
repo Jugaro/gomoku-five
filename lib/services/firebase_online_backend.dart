@@ -424,6 +424,12 @@ GameInvite parseGameInvite(String id, Map<String, Object?> data) {
   if (gameId != null && (gameId is! String || gameId.isEmpty)) {
     throw const FormatException('Некорректный gameId приглашения');
   }
+  final createdAtValue = data['createdAt'];
+  final createdAt = createdAtValue is Timestamp
+      ? createdAtValue.toDate()
+      : createdAtValue is DateTime
+      ? createdAtValue
+      : null;
   return GameInvite(
     id: id,
     fromUid: fromUid,
@@ -431,6 +437,7 @@ GameInvite parseGameInvite(String id, Map<String, Object?> data) {
     fromNickname: fromNickname,
     status: status,
     gameId: gameId as String?,
+    createdAt: createdAt,
   );
 }
 

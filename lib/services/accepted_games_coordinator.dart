@@ -27,18 +27,29 @@ class AcceptedGamesCoordinator {
   }
 
   void _onAcceptedInvitations(List<GameInvite> invitations) {
+    GameInvite? latest;
     for (final invitation in invitations) {
-      final gameId = invitation.gameId;
-      if (invitation.status != 'accepted' ||
-          gameId == null ||
-          gameId.isEmpty ||
-          _openedGameIds.contains(gameId) ||
-          _retryTimers.containsKey(gameId)) {
+      if (invitation.status != 'accepted' || invitation.gameId == null) {
         continue;
       }
-      _openWithRetry(gameId, attempt: 0);
-      break;
+      if (latest == null || _isNewer(invitation, latest)) latest = invitation;
     }
+    final gameId = latest?.gameId;
+    if (gameId == null ||
+        gameId.isEmpty ||
+        _openedGameIds.contains(gameId) ||
+        _retryTimers.containsKey(gameId)) {
+      return;
+    }
+    _openWithRetry(gameId, attempt: 0);
+  }
+
+  bool _isNewer(GameInvite candidate, GameInvite current) {
+    final candidateTime = candidate.createdAt;
+    final currentTime = current.createdAt;
+    if (candidateTime == null) return false;
+    if (currentTime == null) return true;
+    return candidateTime.isAfter(currentTime);
   }
 
   void _openWithRetry(String gameId, {required int attempt}) {
