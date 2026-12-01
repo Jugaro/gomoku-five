@@ -7,32 +7,75 @@ const musicDuration = 40.0;
 const seamDuration = 2.0;
 
 void main() {
-  final music = _createMusic();
+  final zen = _createMusic(
+    voices: const [
+      (73.416, 0.080, 0.00),
+      (146.832, 0.070, 0.13),
+      (220.000, 0.048, 0.31),
+      (293.665, 0.036, 0.47),
+      (349.228, 0.030, 0.62),
+      (391.995, 0.025, 0.78),
+      (523.251, 0.018, 0.91),
+    ],
+    notes: const [587.330, 698.456, 783.991, 880.000, 1046.502],
+    bellAmplitude: 0.105,
+    bellStep: 5,
+  );
+  final rain = _createMusic(
+    voices: const [
+      (65.406, 0.075, 0.08),
+      (130.813, 0.058, 0.22),
+      (196.000, 0.038, 0.39),
+      (261.626, 0.028, 0.55),
+      (329.628, 0.022, 0.71),
+      (440.000, 0.014, 0.88),
+    ],
+    notes: const [523.251, 587.330, 659.255, 783.991, 880.000],
+    bellAmplitude: 0.082,
+    bellStep: 4,
+    noiseLevel: 0.018,
+  );
+  final forest = _createMusic(
+    voices: const [
+      (55.000, 0.085, 0.05),
+      (110.000, 0.066, 0.19),
+      (164.814, 0.042, 0.36),
+      (220.000, 0.030, 0.52),
+      (277.183, 0.022, 0.69),
+      (329.628, 0.016, 0.84),
+    ],
+    notes: const [440.000, 523.251, 587.330, 659.255, 783.991],
+    bellAmplitude: 0.070,
+    bellStep: 6,
+  );
   final move = _createMove();
   final win = _createWin();
 
-  _writeWav('assets/audio/music.wav', music);
+  _writeWav('assets/audio/music.wav', zen);
+  _writeWav('assets/audio/music_rain.wav', rain);
+  _writeWav('assets/audio/music_forest.wav', forest);
   _writeWav('assets/audio/move.wav', move);
   _writeWav('assets/audio/win.wav', win);
 
-  _report('music.wav', music);
+  _report('music.wav', zen);
+  _report('music_rain.wav', rain);
+  _report('music_forest.wav', forest);
   _report('move.wav', move);
   _report('win.wav', win);
 }
 
-List<double> _createMusic() {
+List<double> _createMusic({
+  required List<(double, double, double)> voices,
+  required List<double> notes,
+  required double bellAmplitude,
+  required double bellStep,
+  double noiseLevel = 0,
+}) {
   final fadeSamples = (sampleRate * seamDuration).toInt();
   final loopSamples = (sampleRate * musicDuration).toInt();
   final raw = List<double>.filled(loopSamples + fadeSamples, 0);
-  const voices = [
-    (73.416, 0.080, 0.00),
-    (146.832, 0.070, 0.13),
-    (220.000, 0.048, 0.31),
-    (293.665, 0.036, 0.47),
-    (349.228, 0.030, 0.62),
-    (391.995, 0.025, 0.78),
-    (523.251, 0.018, 0.91),
-  ];
+  final random = Random(31);
+  var filteredNoise = 0.0;
 
   for (var i = 0; i < raw.length; i++) {
     final t = i / sampleRate;
@@ -45,29 +88,32 @@ List<double> _createMusic() {
           0.07 * sin(2 * pi * frequency * 3 * t);
       sample += amplitude * movement * tone;
     }
+    if (noiseLevel > 0) {
+      filteredNoise = filteredNoise * 0.985 + (random.nextDouble() * 2 - 1) * 0.015;
+      sample += filteredNoise * noiseLevel;
+    }
     raw[i] = sample;
   }
 
-  const notes = [587.330, 698.456, 783.991, 880.000, 1046.502];
   for (
     var start = 1.0, index = 0;
     start < musicDuration + seamDuration;
-    start += 5, index++
+    start += bellStep, index++
   ) {
     _addBell(
       raw,
       start,
       notes[index % notes.length],
-      amplitude: 0.105,
+      amplitude: bellAmplitude,
       decay: 1.15,
       duration: 3.8,
     );
     if (index.isOdd) {
       _addBell(
         raw,
-        start + 1.25,
+        start + bellStep * 0.25,
         notes[(index + 2) % notes.length] / 2,
-        amplitude: 0.045,
+        amplitude: bellAmplitude * 0.43,
         decay: 1.5,
         duration: 3.2,
       );
@@ -88,23 +134,23 @@ List<double> _createMusic() {
 }
 
 List<double> _createMove() {
-  const duration = 0.18;
+  const duration = 0.14;
   final samples = List<double>.filled((sampleRate * duration).toInt(), 0);
   final random = Random(17);
   var filteredNoise = 0.0;
   for (var i = 0; i < samples.length; i++) {
     final t = i / sampleRate;
-    final attack = min(1, t / 0.003);
-    final endFade = min(1, (samples.length - 1 - i) / (sampleRate * 0.018));
-    filteredNoise = filteredNoise * 0.55 + (random.nextDouble() * 2 - 1) * 0.45;
+    final attack = min(1, t / 0.004);
+    final endFade = min(1, (samples.length - 1 - i) / (sampleRate * 0.022));
+    filteredNoise = filteredNoise * 0.72 + (random.nextDouble() * 2 - 1) * 0.28;
     final wood =
-        sin(2 * pi * 1174.659 * t) * exp(-t * 34) * 0.62 +
-        sin(2 * pi * 1760.0 * t) * exp(-t * 43) * 0.24 +
-        sin(2 * pi * 2349.318 * t) * exp(-t * 55) * 0.09;
+        sin(2 * pi * 739.989 * t) * exp(-t * 30) * 0.48 +
+        sin(2 * pi * 1108.731 * t) * exp(-t * 38) * 0.16 +
+        sin(2 * pi * 1480.0 * t) * exp(-t * 52) * 0.05;
     samples[i] =
-        (wood + filteredNoise * exp(-t * 90) * 0.22) * attack * endFade;
+        (wood + filteredNoise * exp(-t * 95) * 0.08) * attack * endFade;
   }
-  return _normalize(samples, -17);
+  return _normalize(samples, -24);
 }
 
 List<double> _createWin() {

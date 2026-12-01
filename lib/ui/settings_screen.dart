@@ -75,6 +75,24 @@ class SettingsScreen extends StatelessWidget {
                   value: settings.musicEnabled,
                   onChanged: controller.setMusicEnabled,
                 ),
+                DropdownButtonFormField<String>(
+                  initialValue: settings.musicTrack,
+                  decoration: const InputDecoration(
+                    labelText: 'Мелодия',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'zen', child: Text('Дзен')),
+                    DropdownMenuItem(value: 'rain', child: Text('Дождь')),
+                    DropdownMenuItem(value: 'forest', child: Text('Лес')),
+                  ],
+                  onChanged: settings.musicEnabled
+                      ? (track) {
+                          if (track != null) controller.setMusicTrack(track);
+                        }
+                      : null,
+                ),
+                const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(

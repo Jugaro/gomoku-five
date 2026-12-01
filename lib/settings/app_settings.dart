@@ -6,6 +6,7 @@ class AppSettings {
     this.soundEnabled = true,
     this.musicEnabled = true,
     this.musicVolume = 0.5,
+    this.musicTrack = 'zen',
     this.vibrationEnabled = true,
     this.showCoordinates = false,
     this.difficulty = AiDifficulty.medium,
@@ -15,6 +16,7 @@ class AppSettings {
   final bool soundEnabled;
   final bool musicEnabled;
   final double musicVolume;
+  final String musicTrack;
   final bool vibrationEnabled;
   final bool showCoordinates;
   final AiDifficulty difficulty;
@@ -24,6 +26,7 @@ class AppSettings {
     bool? soundEnabled,
     bool? musicEnabled,
     double? musicVolume,
+    String? musicTrack,
     bool? vibrationEnabled,
     bool? showCoordinates,
     AiDifficulty? difficulty,
@@ -33,6 +36,7 @@ class AppSettings {
       soundEnabled: soundEnabled ?? this.soundEnabled,
       musicEnabled: musicEnabled ?? this.musicEnabled,
       musicVolume: musicVolume ?? this.musicVolume,
+      musicTrack: musicTrack ?? this.musicTrack,
       vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
       showCoordinates: showCoordinates ?? this.showCoordinates,
       difficulty: difficulty ?? this.difficulty,
@@ -46,6 +50,7 @@ class AppSettings {
         other.soundEnabled == soundEnabled &&
         other.musicEnabled == musicEnabled &&
         other.musicVolume == musicVolume &&
+        other.musicTrack == musicTrack &&
         other.vibrationEnabled == vibrationEnabled &&
         other.showCoordinates == showCoordinates &&
         other.difficulty == difficulty;
@@ -57,6 +62,7 @@ class AppSettings {
     soundEnabled,
     musicEnabled,
     musicVolume,
+    musicTrack,
     vibrationEnabled,
     showCoordinates,
     difficulty,

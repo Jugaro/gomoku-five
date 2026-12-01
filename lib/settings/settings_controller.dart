@@ -13,6 +13,7 @@ class SettingsController extends ChangeNotifier {
   static const String _soundEnabledKey = 'settings.soundEnabled';
   static const String _musicEnabledKey = 'settings.musicEnabled';
   static const String _musicVolumeKey = 'settings.musicVolume';
+  static const String _musicTrackKey = 'settings.musicTrack';
   static const String _vibrationEnabledKey = 'settings.vibrationEnabled';
   static const String _showCoordinatesKey = 'settings.showCoordinates';
   static const String _difficultyKey = 'settings.difficulty';
@@ -34,6 +35,7 @@ class SettingsController extends ChangeNotifier {
       musicVolume: _validVolume(
         _doubleValue(preferences, _musicVolumeKey, 0.5),
       ),
+      musicTrack: _musicTrackValue(preferences.get(_musicTrackKey)),
       vibrationEnabled: _boolValue(preferences, _vibrationEnabledKey, true),
       showCoordinates: _boolValue(preferences, _showCoordinatesKey, false),
       difficulty: _difficultyValue(preferences.get(_difficultyKey)),
@@ -57,6 +59,10 @@ class SettingsController extends ChangeNotifier {
 
   Future<void> setMusicVolume(double volume) {
     return _update(_value.copyWith(musicVolume: _validVolume(volume)));
+  }
+
+  Future<void> setMusicTrack(String track) {
+    return _update(_value.copyWith(musicTrack: _musicTrackValue(track)));
   }
 
   Future<void> setVibrationEnabled(bool enabled) {
@@ -89,6 +95,7 @@ class SettingsController extends ChangeNotifier {
       preferences.setBool(_soundEnabledKey, value.soundEnabled),
       preferences.setBool(_musicEnabledKey, value.musicEnabled),
       preferences.setDouble(_musicVolumeKey, value.musicVolume),
+      preferences.setString(_musicTrackKey, value.musicTrack),
       preferences.setBool(_vibrationEnabledKey, value.vibrationEnabled),
       preferences.setBool(_showCoordinatesKey, value.showCoordinates),
       preferences.setString(_difficultyKey, value.difficulty.name),
@@ -121,6 +128,12 @@ class SettingsController extends ChangeNotifier {
   static double _validVolume(double value) {
     if (!value.isFinite) return 0.5;
     return value.clamp(0, 1).toDouble();
+  }
+
+  static const validMusicTracks = {'zen', 'rain', 'forest'};
+
+  static String _musicTrackValue(Object? value) {
+    return value is String && validMusicTracks.contains(value) ? value : 'zen';
   }
 
   static AiDifficulty _difficultyValue(Object? value) {

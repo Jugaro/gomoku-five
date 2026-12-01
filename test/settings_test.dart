@@ -24,6 +24,7 @@ void main() {
     expect(controller.value.soundEnabled, isTrue);
     expect(controller.value.musicEnabled, isTrue);
     expect(controller.value.musicVolume, 0.5);
+    expect(controller.value.musicTrack, 'zen');
     expect(controller.value.vibrationEnabled, isTrue);
     expect(controller.value.showCoordinates, isFalse);
     expect(controller.value.difficulty, AiDifficulty.medium);
@@ -39,11 +40,12 @@ void main() {
     await controller.setSoundEnabled(false);
     await controller.setMusicEnabled(false);
     await controller.setMusicVolume(0.25);
+    await controller.setMusicTrack('forest');
     await controller.setVibrationEnabled(false);
     await controller.setShowCoordinates(true);
     await controller.setDifficulty(AiDifficulty.hard);
 
-    expect(notifications, 7);
+    expect(notifications, 8);
     final restored = SettingsController();
     addTearDown(restored.dispose);
     await restored.load();
@@ -52,6 +54,7 @@ void main() {
     expect(restored.value.soundEnabled, isFalse);
     expect(restored.value.musicEnabled, isFalse);
     expect(restored.value.musicVolume, 0.25);
+    expect(restored.value.musicTrack, 'forest');
     expect(restored.value.vibrationEnabled, isFalse);
     expect(restored.value.showCoordinates, isTrue);
     expect(restored.value.difficulty, AiDifficulty.hard);
@@ -63,6 +66,7 @@ void main() {
       'settings.soundEnabled': 'да',
       'settings.musicEnabled': 1,
       'settings.musicVolume': -4.0,
+      'settings.musicTrack': 'opera',
       'settings.vibrationEnabled': 'нет',
       'settings.showCoordinates': 1,
       'settings.difficulty': 'unknown',
@@ -75,14 +79,17 @@ void main() {
     expect(controller.value.soundEnabled, isTrue);
     expect(controller.value.musicEnabled, isTrue);
     expect(controller.value.musicVolume, 0);
+    expect(controller.value.musicTrack, 'zen');
     expect(controller.value.vibrationEnabled, isTrue);
     expect(controller.value.showCoordinates, isFalse);
     expect(controller.value.difficulty, AiDifficulty.medium);
 
     await controller.setBoardScale(double.nan);
     await controller.setMusicVolume(double.infinity);
+    await controller.setMusicTrack('unknown');
     expect(controller.value.boardScale, 56);
     expect(controller.value.musicVolume, 0.5);
+    expect(controller.value.musicTrack, 'zen');
   });
 
   test('быстрые изменения сохраняются в порядке вызовов', () async {
@@ -130,7 +137,12 @@ void main() {
     expect(controller.value.musicEnabled, isFalse);
     expect(controller.value.vibrationEnabled, isFalse);
     expect(controller.value.showCoordinates, isTrue);
-    expect(tester.widget<Slider>(sliders.at(1)).onChanged, isNull);
+    expect(
+      tester
+          .widget<Slider>(find.byType(Slider, skipOffstage: false).at(1))
+          .onChanged,
+      isNull,
+    );
   });
 
   testWidgets('можно выбрать сложность и прослушать звук хода', (tester) async {
@@ -143,7 +155,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.value.difficulty, AiDifficulty.hard);
 
-    await _tap(tester, find.text('Прослушать звук хода'));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Лес').last);
+    await tester.pumpAndSettle();
+    expect(controller.value.musicTrack, 'forest');
+
+    await tester.ensureVisible(find.text('Прослушать звук хода'));
+    await tester.pump();
+    await tester.tap(find.text('Прослушать звук хода'));
+    await tester.pump();
     expect(audio.moveCount, 1);
   });
 
@@ -188,6 +209,16 @@ void main() {
     expect(seamJump, lessThan(0.02));
   });
 
+  test('дополнительные медитативные треки имеют тот же формат и громкость', () async {
+    for (final asset in ['music_rain.wav', 'music_forest.wav']) {
+      final samples = _checkWav(await rootBundle.load('assets/audio/$asset'));
+      expect(samples.length / 22050, inInclusiveRange(32, 48));
+      final rmsDb = 20 * log(_rms(samples)) / ln10;
+      expect(rmsDb, inInclusiveRange(-20, -16), reason: asset);
+      expect((samples.first - samples.last).abs(), lessThan(0.02));
+    }
+  });
+
   test('короткие звуки хода и победы упакованы как локальные WAV', () async {
     final move = _checkWav(await rootBundle.load('assets/audio/move.wav'));
     final win = _checkWav(await rootBundle.load('assets/audio/win.wav'));
@@ -195,6 +226,7 @@ void main() {
     expect(win.length / 22050, inInclusiveRange(0.8, 2.5));
     expect(_rms(move), greaterThan(0.05));
     expect(_rms(win), greaterThan(0.05));
+    expect(_rms(move), lessThan(_rms(win)));
   });
 }
 

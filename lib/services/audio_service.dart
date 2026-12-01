@@ -10,6 +10,7 @@ class AudioService with WidgetsBindingObserver {
   AudioPlayer? _musicPlayer;
   AudioPlayer? _movePlayer;
   AudioPlayer? _winPlayer;
+  String _musicAsset = 'audio/music.wav';
   Future<void> _musicOperation = Future<void>.value();
   Future<void> _soundOperation = Future<void>.value();
   int _musicRevision = 0;
@@ -36,6 +37,7 @@ class AudioService with WidgetsBindingObserver {
         await _movePlayer?.stop();
         await _winPlayer?.stop();
       });
+      _syncMusic();
     }
   }
 
@@ -43,6 +45,7 @@ class AudioService with WidgetsBindingObserver {
     if (_disposed || _lifecyclePaused || !_settings.soundEnabled) return;
     _enqueueSound(() async {
       final player = _movePlayer ??= AudioPlayer();
+      _resumeMusicAfterSound(player);
       await player.play(
         AssetSource('audio/move.wav'),
         mode: PlayerMode.lowLatency,
@@ -54,8 +57,18 @@ class AudioService with WidgetsBindingObserver {
     if (_disposed || _lifecyclePaused || !_settings.soundEnabled) return;
     _enqueueSound(() async {
       final player = _winPlayer ??= AudioPlayer();
+      _resumeMusicAfterSound(player);
       await player.play(AssetSource('audio/win.wav'));
     });
+  }
+
+  void _resumeMusicAfterSound(AudioPlayer player) {
+    final completion = player.onPlayerComplete.first;
+    unawaited(
+      completion.then((_) {
+        if (!_disposed) _syncMusic();
+      }).catchError((_) {}),
+    );
   }
 
   void pauseMusic() {
@@ -108,18 +121,32 @@ class AudioService with WidgetsBindingObserver {
         final player = _musicPlayer ??= AudioPlayer();
         await player.setVolume(_settings.musicVolume.clamp(0, 1));
         if (revision != _musicRevision || _disposed) return;
+        final requestedAsset = _musicAssetFor(_settings.musicTrack);
+        if (_musicStarted && _musicAsset != requestedAsset) {
+          await player.stop();
+          _musicStarted = false;
+        }
+        _musicAsset = requestedAsset;
         if (_musicStarted) {
           await player.resume();
         } else {
           await player.setReleaseMode(ReleaseMode.loop);
           if (revision != _musicRevision || _disposed) return;
-          await player.play(AssetSource('audio/music.wav'));
+          await player.play(AssetSource(_musicAsset));
           _musicStarted = true;
         }
       } catch (_) {
         if (!_musicStarted) _musicPlayer = null;
       }
     });
+  }
+
+  String _musicAssetFor(String track) {
+    return switch (track) {
+      'rain' => 'audio/music_rain.wav',
+      'forest' => 'audio/music_forest.wav',
+      _ => 'audio/music.wav',
+    };
   }
 
   void _enqueueSound(Future<void> Function() operation) {
