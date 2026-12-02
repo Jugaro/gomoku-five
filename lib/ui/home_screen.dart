@@ -369,7 +369,10 @@ class _SecondaryButton extends StatelessWidget {
       child: OutlinedButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 20),
-        label: Text(label),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1, softWrap: false),
+        ),
         style: OutlinedButton.styleFrom(
           foregroundColor: const Color(0xFF624632),
           backgroundColor: const Color(0xFFFFF9EF).withValues(alpha: 0.46),
