@@ -44,8 +44,7 @@ class AudioService with WidgetsBindingObserver {
   void playMove() {
     if (_disposed || _lifecyclePaused || !_settings.soundEnabled) return;
     _enqueueSound(() async {
-      final player = _movePlayer ??= AudioPlayer();
-      _resumeMusicAfterSound(player);
+      final player = _movePlayer ??= await _createEffectPlayer();
       await player.play(
         AssetSource('audio/move.wav'),
         mode: PlayerMode.lowLatency,
@@ -56,19 +55,22 @@ class AudioService with WidgetsBindingObserver {
   void playWin() {
     if (_disposed || _lifecyclePaused || !_settings.soundEnabled) return;
     _enqueueSound(() async {
-      final player = _winPlayer ??= AudioPlayer();
-      _resumeMusicAfterSound(player);
+      final player = _winPlayer ??= await _createEffectPlayer();
       await player.play(AssetSource('audio/win.wav'));
     });
   }
 
-  void _resumeMusicAfterSound(AudioPlayer player) {
-    final completion = player.onPlayerComplete.first;
-    unawaited(
-      completion.then((_) {
-        if (!_disposed) _syncMusic();
-      }).catchError((_) {}),
+  // Effects must not take audio focus: with the default AUDIOFOCUS_GAIN the
+  // system pauses the music player for good, because lowLatency (SoundPool)
+  // never reports completion, so nothing would resume the music afterwards.
+  Future<AudioPlayer> _createEffectPlayer() async {
+    final player = AudioPlayer();
+    await player.setAudioContext(
+      AudioContext(
+        android: const AudioContextAndroid(audioFocus: AndroidAudioFocus.none),
+      ),
     );
+    return player;
   }
 
   void pauseMusic() {
