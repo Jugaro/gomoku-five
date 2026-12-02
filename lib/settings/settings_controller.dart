@@ -17,6 +17,7 @@ class SettingsController extends ChangeNotifier {
   static const String _vibrationEnabledKey = 'settings.vibrationEnabled';
   static const String _showCoordinatesKey = 'settings.showCoordinates';
   static const String _difficultyKey = 'settings.difficulty';
+  static const String _boardHintsEnabledKey = 'settings.boardHints';
 
   AppSettings _value = const AppSettings();
   Future<void> _pendingWrite = Future<void>.value();
@@ -39,6 +40,7 @@ class SettingsController extends ChangeNotifier {
       vibrationEnabled: _boolValue(preferences, _vibrationEnabledKey, true),
       showCoordinates: _boolValue(preferences, _showCoordinatesKey, false),
       difficulty: _difficultyValue(preferences.get(_difficultyKey)),
+      boardHintsEnabled: _boolValue(preferences, _boardHintsEnabledKey, true),
     );
     if (loaded == _value) return;
     _value = loaded;
@@ -73,6 +75,10 @@ class SettingsController extends ChangeNotifier {
     return _update(_value.copyWith(showCoordinates: enabled));
   }
 
+  Future<void> setBoardHintsEnabled(bool enabled) {
+    return _update(_value.copyWith(boardHintsEnabled: enabled));
+  }
+
   Future<void> setDifficulty(AiDifficulty difficulty) {
     return _update(_value.copyWith(difficulty: difficulty));
   }
@@ -99,6 +105,7 @@ class SettingsController extends ChangeNotifier {
       preferences.setBool(_vibrationEnabledKey, value.vibrationEnabled),
       preferences.setBool(_showCoordinatesKey, value.showCoordinates),
       preferences.setString(_difficultyKey, value.difficulty.name),
+      preferences.setBool(_boardHintsEnabledKey, value.boardHintsEnabled),
     ]);
   }
 

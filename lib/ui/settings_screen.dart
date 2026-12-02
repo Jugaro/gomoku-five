@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../app_services.dart' as app_services;
 import '../services/audio_service.dart';
@@ -65,6 +66,13 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('Координаты на доске'),
                   value: settings.showCoordinates,
                   onChanged: controller.setShowCoordinates,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Подсказки на доске'),
+                  subtitle: const Text('Жесты управления в начале партии'),
+                  value: settings.boardHintsEnabled,
+                  onChanged: controller.setBoardHintsEnabled,
                 ),
                 const Divider(height: 28),
                 const _SectionTitle('Музыка и звук'),
@@ -150,6 +158,8 @@ class SettingsScreen extends StatelessWidget {
                   icon: const Icon(Icons.restore),
                   label: const Text('Сбросить настройки'),
                 ),
+                const SizedBox(height: 24),
+                const _VersionFooter(),
               ],
             ),
           ),
@@ -184,6 +194,29 @@ class SettingsScreen extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Настройки сброшены')));
+  }
+}
+
+class _VersionFooter extends StatelessWidget {
+  const _VersionFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, snapshot) {
+        final info = snapshot.data;
+        return Text(
+          info == null
+              ? 'Версия…'
+              : 'Версия ${info.version} (${info.buildNumber})',
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: Theme.of(context).hintColor),
+        );
+      },
+    );
   }
 }
 

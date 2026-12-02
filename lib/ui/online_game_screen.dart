@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_services.dart' show firebaseOnlineBackend;
+import '../app_services.dart' show firebaseOnlineBackend, statsStore;
 import '../game/board.dart';
+import '../profile/stats_store.dart';
 import '../services/online_backend.dart';
 import 'game_screen.dart';
 
@@ -14,11 +15,13 @@ class OnlineGameScreen extends StatefulWidget {
     required this.gameId,
     this.backend,
     this.currentUid,
+    this.statsStore,
   });
 
   final String gameId;
   final OnlineBackend? backend;
   final String? currentUid;
+  final StatsStore? statsStore;
 
   @override
   State<OnlineGameScreen> createState() => _OnlineGameScreenState();
@@ -34,6 +37,7 @@ class _OnlineGameScreenState extends State<OnlineGameScreen>
   GameState _state = GameState();
   Object? _streamError;
   bool _sendingMove = false;
+  bool _resultRecorded = false;
 
   @override
   void initState() {
@@ -99,6 +103,25 @@ class _OnlineGameScreenState extends State<OnlineGameScreen>
       _streamError = null;
       _sendingMove = false;
     });
+    _recordResultIfNeeded();
+  }
+
+  void _recordResultIfNeeded() {
+    if (_resultRecorded) return;
+    final outcome = statsOutcomeForGame(
+      _state,
+      vsAi: false,
+      localColor: _ownColor,
+    );
+    if (outcome == null) return;
+    _resultRecorded = true;
+    unawaited(
+      (widget.statsStore ?? statsStore).recordOnlineGame(
+        gameId: widget.gameId,
+        won: outcome.won,
+        moves: outcome.moves,
+      ),
+    );
   }
 
   void _onStreamError(Object error) {

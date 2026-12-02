@@ -10,6 +10,7 @@ class AppSettings {
     this.vibrationEnabled = true,
     this.showCoordinates = false,
     this.difficulty = AiDifficulty.medium,
+    this.boardHintsEnabled = true,
   });
 
   final double boardScale;
@@ -20,6 +21,7 @@ class AppSettings {
   final bool vibrationEnabled;
   final bool showCoordinates;
   final AiDifficulty difficulty;
+  final bool boardHintsEnabled;
 
   AppSettings copyWith({
     double? boardScale,
@@ -30,6 +32,7 @@ class AppSettings {
     bool? vibrationEnabled,
     bool? showCoordinates,
     AiDifficulty? difficulty,
+    bool? boardHintsEnabled,
   }) {
     return AppSettings(
       boardScale: boardScale ?? this.boardScale,
@@ -40,6 +43,7 @@ class AppSettings {
       vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
       showCoordinates: showCoordinates ?? this.showCoordinates,
       difficulty: difficulty ?? this.difficulty,
+      boardHintsEnabled: boardHintsEnabled ?? this.boardHintsEnabled,
     );
   }
 
@@ -53,7 +57,8 @@ class AppSettings {
         other.musicTrack == musicTrack &&
         other.vibrationEnabled == vibrationEnabled &&
         other.showCoordinates == showCoordinates &&
-        other.difficulty == difficulty;
+        other.difficulty == difficulty &&
+        other.boardHintsEnabled == boardHintsEnabled;
   }
 
   @override
@@ -66,5 +71,6 @@ class AppSettings {
     vibrationEnabled,
     showCoordinates,
     difficulty,
+    boardHintsEnabled,
   );
 }

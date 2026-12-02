@@ -7,6 +7,7 @@ import 'package:gomoku5/services/audio_service.dart';
 import 'package:gomoku5/settings/settings_controller.dart';
 import 'package:gomoku5/ui/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -161,10 +162,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.value.musicTrack, 'forest');
 
-    await tester.ensureVisible(find.text('Прослушать звук хода'));
-    await tester.pump();
-    await tester.tap(find.text('Прослушать звук хода'));
-    await tester.pump();
+    await _tap(tester, find.text('Прослушать звук хода'));
     expect(audio.moveCount, 1);
   });
 
@@ -183,6 +181,50 @@ void main() {
 
     expect(controller.value, const AppSettings());
     expect(find.text('Настройки сброшены'), findsOneWidget);
+  });
+
+  testWidgets('переключатель подсказок на доске меняет настройку', (
+    tester,
+  ) async {
+    final controller = await _pumpSettings(tester);
+
+    await _tap(tester, find.text('Подсказки на доске'));
+
+    expect(controller.value.boardHintsEnabled, isFalse);
+  });
+
+  testWidgets('внизу настроек видна версия приложения', (tester) async {
+    PackageInfo.setMockInitialValues(
+      appName: 'Пять в ряд',
+      packageName: 'com.example.gomoku5',
+      version: '0.4.11',
+      buildNumber: '12',
+      buildSignature: '',
+    );
+    await _pumpSettings(tester);
+
+    await tester.scrollUntilVisible(
+      find.text('Версия 0.4.11 (12)'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Версия 0.4.11 (12)'), findsOneWidget);
+  });
+
+  test('подсказки на доске: дефолт, сохранение и сброс', () async {
+    final controller = SettingsController();
+    addTearDown(controller.dispose);
+    expect(controller.value.boardHintsEnabled, isTrue);
+
+    await controller.setBoardHintsEnabled(false);
+    final restored = SettingsController();
+    addTearDown(restored.dispose);
+    await restored.load();
+    expect(restored.value.boardHintsEnabled, isFalse);
+
+    await restored.reset();
+    expect(restored.value.boardHintsEnabled, isTrue);
   });
 
   test('музыка — слышимый бесшовный WAV-луп нужного формата', () async {

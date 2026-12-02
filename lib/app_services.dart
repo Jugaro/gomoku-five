@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'profile/profile_store.dart';
+import 'profile/stats_store.dart';
 import 'services/accepted_games_coordinator.dart';
 import 'services/audio_service.dart';
 import 'services/firebase_online_backend.dart';
@@ -12,6 +13,7 @@ import 'ui/online_game_screen.dart';
 
 final settingsController = SettingsController();
 final audioService = AudioService();
+final statsStore = StatsStore();
 final profileCloud = FirebaseProfileCloud();
 final profileStore = ProfileStore();
 final firebaseOnlineBackend = FirebaseOnlineBackend();

@@ -8,6 +8,7 @@ import 'about_screen.dart';
 import 'game_screen.dart';
 import 'online_screen.dart';
 import 'settings_screen.dart';
+import 'stats_screen.dart';
 import 'widgets/brand_logo.dart';
 import 'widgets/home_background.dart';
 import 'widgets/menu_button.dart';
@@ -308,6 +309,15 @@ class _SecondaryActions extends StatelessWidget {
         ).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
       },
     );
+    final stats = _SecondaryButton(
+      label: 'Статистика',
+      icon: Icons.emoji_events_outlined,
+      onPressed: () {
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const StatsScreen()));
+      },
+    );
     final rules = _SecondaryButton(
       label: 'Правила',
       icon: Icons.menu_book_outlined,
@@ -318,11 +328,21 @@ class _SecondaryActions extends StatelessWidget {
     );
 
     if (stackButtons) {
-      return Column(children: [settings, const SizedBox(height: 10), rules]);
+      return Column(
+        children: [
+          settings,
+          const SizedBox(height: 10),
+          stats,
+          const SizedBox(height: 10),
+          rules,
+        ],
+      );
     }
     return Row(
       children: [
         Expanded(child: settings),
+        const SizedBox(width: 12),
+        Expanded(child: stats),
         const SizedBox(width: 12),
         Expanded(child: rules),
       ],

@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_services.dart' show audioService;
+import '../app_services.dart' show audioService, statsStore;
 import '../game/board.dart';
+import '../profile/stats_store.dart';
 import '../settings/settings_controller.dart';
 import 'board/ai_worker.dart';
 import 'board_painter.dart';
@@ -13,9 +16,16 @@ import 'settings_screen.dart';
 enum GameMode { ai, twoPlayers }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.mode});
+  const GameScreen({
+    super.key,
+    required this.mode,
+    this.statsStore,
+    this.initialState,
+  });
 
   final GameMode mode;
+  final StatsStore? statsStore;
+  final GameState? initialState;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -23,10 +33,11 @@ class GameScreen extends StatefulWidget {
 
 class _GameScreenState extends State<GameScreen> {
   final _boardKey = GlobalKey<GameBoardViewState>();
-  late GameState _state = GameState();
+  late GameState _state = widget.initialState ?? GameState();
 
   bool _aiThinking = false;
   bool _aiError = false;
+  bool _resultRecorded = false;
   int _gameId = 0;
 
   bool get _vsAi => widget.mode == GameMode.ai;
@@ -43,6 +54,7 @@ class _GameScreenState extends State<GameScreen> {
     final vibration = SettingsScope.of(context).value.vibrationEnabled;
     if (_state.isOver) {
       audioService.playWin();
+      _recordResultIfNeeded();
       if (vibration) HapticFeedback.mediumImpact();
     } else {
       audioService.playMove();
@@ -89,6 +101,7 @@ class _GameScreenState extends State<GameScreen> {
     final vibration = SettingsScope.of(context).value.vibrationEnabled;
     if (_state.isOver) {
       audioService.playWin();
+      _recordResultIfNeeded();
       if (vibration) HapticFeedback.mediumImpact();
     } else {
       audioService.playMove();
@@ -96,6 +109,24 @@ class _GameScreenState extends State<GameScreen> {
     }
     setState(() => _aiThinking = false);
     _boardKey.currentState?.revealLastMove();
+  }
+
+  void _recordResultIfNeeded() {
+    if (_resultRecorded) return;
+    final outcome = statsOutcomeForGame(
+      _state,
+      vsAi: _vsAi,
+      localColor: _vsAi ? Player.black : null,
+    );
+    if (outcome == null) return;
+    _resultRecorded = true;
+    unawaited(
+      (widget.statsStore ?? statsStore).recordAiGame(
+        difficulty: SettingsScope.of(context).value.difficulty,
+        won: outcome.won,
+        moves: outcome.moves,
+      ),
+    );
   }
 
   void _undo() {
@@ -118,6 +149,7 @@ class _GameScreenState extends State<GameScreen> {
     setState(() {
       _state = GameState();
       _aiThinking = false;
+      _resultRecorded = false;
       _aiError = false;
     });
     _boardKey.currentState?.resetCamera();
@@ -241,7 +273,10 @@ class GameBoardViewState extends State<GameBoardView> {
   Offset? _doubleTapFocal;
   Pos? _preview;
   bool _cameraReady = false;
-  bool _showGestureHint = true;
+  bool _hintDismissed = false;
+  bool _hintsEnabled = true;
+
+  bool get _showGestureHint => _hintsEnabled && !_hintDismissed;
 
   Offset get _viewportCenter =>
       Offset(_viewportSize.width / 2, _viewportSize.height / 2);
@@ -252,7 +287,9 @@ class GameBoardViewState extends State<GameBoardView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final boardScale = SettingsScope.of(context).value.boardScale;
+    final settings = SettingsScope.of(context).value;
+    _hintsEnabled = settings.boardHintsEnabled;
+    final boardScale = settings.boardScale;
     if (boardScale == _settingsBoardScale) return;
     final previousScale = _scale;
     _settingsBoardScale = boardScale;
@@ -293,7 +330,7 @@ class GameBoardViewState extends State<GameBoardView> {
     if (_preview == position && !_showGestureHint) return;
     setState(() {
       _preview = position;
-      _showGestureHint = false;
+      _hintDismissed = true;
     });
   }
 
@@ -307,7 +344,7 @@ class GameBoardViewState extends State<GameBoardView> {
     widget.onMove(position);
     setState(() {
       _preview = null;
-      _showGestureHint = false;
+      _hintDismissed = true;
     });
   }
 
@@ -337,7 +374,7 @@ class GameBoardViewState extends State<GameBoardView> {
     _startFocal = details.localFocalPoint;
     setState(() {
       _preview = null;
-      _showGestureHint = false;
+      _hintDismissed = true;
     });
   }
 
@@ -371,7 +408,7 @@ class GameBoardViewState extends State<GameBoardView> {
       _offset = focus - (focus - _offset) * (newScale / _scale);
       _scale = newScale;
       _preview = null;
-      _showGestureHint = false;
+      _hintDismissed = true;
     });
   }
 
@@ -381,7 +418,7 @@ class GameBoardViewState extends State<GameBoardView> {
     setState(() {
       _offset = _centeredOffset(last);
       _preview = null;
-      _showGestureHint = false;
+      _hintDismissed = true;
     });
   }
 
@@ -478,8 +515,12 @@ class GameBoardViewState extends State<GameBoardView> {
                             IconButton(
                               tooltip: 'Скрыть подсказку',
                               icon: const Icon(Icons.close),
-                              onPressed: () =>
-                                  setState(() => _showGestureHint = false),
+                              onPressed: () {
+                                SettingsScope.of(
+                                  context,
+                                ).setBoardHintsEnabled(false);
+                                setState(() => _hintDismissed = true);
+                              },
                             ),
                           ],
                         ),
